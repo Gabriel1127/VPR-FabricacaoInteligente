@@ -1,1 +1,13 @@
-{"required":true,"package":"br.vpr.fabricacao.mixin","compatibilityLevel":"JAVA_25","client":["RecipeBookMixin","ScreenMixin"],"injectors":{"defaultRequire":1}}
+{
+  "required": true,
+  "package": "br.vpr.fabricacao.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "RecipeBookMixin",
+    "ScreenMixin",
+    "CloseMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

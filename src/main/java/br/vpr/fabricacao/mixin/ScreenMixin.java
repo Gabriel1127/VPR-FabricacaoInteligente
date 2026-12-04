@@ -1,53 +1,142 @@
 package br.vpr.fabricacao.mixin;
+import br.vpr.fabricacao.BookScreenAccess;
 
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.ImageButton;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.WidgetSprites;
+import net.minecraft.client.gui.navigation.ScreenPosition;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
+import net.minecraft.client.gui.screens.inventory.CraftingScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.RecipeBookMenu;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import java.lang.reflect.*;
 
-@Mixin(Screen.class)
-public abstract class ScreenMixin {
-    @Unique private static boolean vpr$crafting(Screen s) {
-        String n=s.getClass().getSimpleName();
-        return n.equals("CraftingScreen") || n.equals("InventoryScreen");
+@Mixin(AbstractRecipeBookScreen.class)
+public abstract class ScreenMixin extends AbstractContainerScreen<RecipeBookMenu> implements BookScreenAccess {
+    @Shadow @Final private RecipeBookComponent<?> recipeBookComponent;
+    @Shadow protected abstract ScreenPosition getRecipeBookButtonPosition();
+    @Shadow protected abstract void onRecipeBookButtonClick();
+
+    @Unique private ImageButton vpr$blue;
+    @Unique private ImageButton vpr$green;
+    @Unique private boolean vpr$active;
+    @Unique private boolean vpr$previousFilter;
+    @Unique private boolean vpr$previousFilterActive;
+    @Unique private static final WidgetSprites vpr$SPRITES = new WidgetSprites(
+        Identifier.fromNamespaceAndPath("vpr_fabricacao", "blue_book"),
+        Identifier.fromNamespaceAndPath("vpr_fabricacao", "blue_book_highlighted")
+    );
+
+    protected ScreenMixin(RecipeBookMenu menu, Inventory inventory, Component title) {
+        super(menu, inventory, title);
     }
-    @Unique private static Object vpr$book(Screen s) throws Exception {
-        for(Class<?> c=s.getClass();c!=null;c=c.getSuperclass()) for(Field f:c.getDeclaredFields()) {
-            if(RecipeBookMixin.class.isAssignableFrom(f.getType())) { f.setAccessible(true); return f.get(s); }
+
+    @Unique private boolean vpr$isCrafting() {
+        Object screen = this;
+        return screen instanceof CraftingScreen || screen instanceof InventoryScreen;
+    }
+
+    @Inject(method = "initButton", at = @At("TAIL"))
+    private void vpr$initButton(CallbackInfo ci) {
+        if (!vpr$isCrafting()) return;
+        if (vpr$blue != null) removeWidget(vpr$blue);
+        ScreenPosition pos = getRecipeBookButtonPosition();
+        vpr$green = null;
+        for (var child : children()) {
+            if (child instanceof ImageButton button && button.getX() == pos.x() && button.getY() == pos.y()) {
+                vpr$green = button;
+                break;
+            }
         }
-        throw new IllegalStateException("Livro de receitas não encontrado");
+        vpr$blue = new ImageButton(pos.x(), pos.y(), 20, 18, vpr$SPRITES,
+            button -> vpr$press(), Component.literal("Receitas fabricáveis"));
+        vpr$blue.setTooltip(Tooltip.create(Component.literal("Mostrar somente receitas fabricáveis")));
+        addRenderableWidget(vpr$blue);
+        vpr$position();
     }
-    @Unique private static Object vpr$call(Object o,String name,Object... args) throws Exception {
-        for(Class<?> c=o.getClass();c!=null;c=c.getSuperclass()) for(Method m:c.getDeclaredMethods()) {
-            if(m.getName().equals(name)&&m.getParameterCount()==args.length) {m.setAccessible(true); return m.invoke(o,args);}
+
+    @Unique private void vpr$position() {
+        if (vpr$blue == null) return;
+        ScreenPosition pos = getRecipeBookButtonPosition();
+        boolean inventory = ((Object)this) instanceof InventoryScreen;
+        vpr$blue.setX(pos.x() + (inventory ? 22 : 0));
+        vpr$blue.setY(pos.y() + (inventory ? 0 : -22));
+    }
+
+    @Unique private void vpr$press() {
+        if (vpr$active && recipeBookComponent.isVisible()) {
+            vpr$restoreFilter();
+            vpr$toggleBook();
+            return;
         }
-        throw new NoSuchMethodException(name);
+        if (vpr$active) vpr$restoreFilter();
+        RecipeBookMixin access = (RecipeBookMixin) recipeBookComponent;
+        var type = menu.getRecipeBookType();
+        vpr$previousFilter = access.vpr$getBook().isFiltering(type);
+        if (!recipeBookComponent.isVisible()) vpr$toggleBook();
+        var filterButton = access.vpr$getFilterButton();
+        vpr$previousFilterActive = filterButton.active;
+        vpr$active = true;
+        access.vpr$getBook().setFiltering(type, true);
+        filterButton.setValue(true);
+        filterButton.active = false;
+        recipeBookComponent.recipesUpdated();
+        access.vpr$updateTabs(true);
+        access.vpr$updateCollections(true, true);
+        access.vpr$sendUpdateSettings();
     }
-    @Inject(method="init(Lnet/minecraft/client/Minecraft;II)V",at=@At("TAIL"),require=0)
-    private void vpr$init(CallbackInfo ci) { vpr$add(); }
-    @Unique private void vpr$add() {
-        Screen s=(Screen)(Object)this;
-        if(!vpr$crafting(s)) return;
-        try {
-            Button b=Button.builder(Component.literal("§9▣"), button -> {
-                try {
-                    Object book=vpr$book(s);
-                    if(!Boolean.TRUE.equals(vpr$call(book,"isVisible"))) ((RecipeBookMixin)book).vpr$toggle();
-                    Object mc=vpr$call(s,"getMinecraft");
-                    Object player=mc.getClass().getField("player").get(mc);
-                    Object recipes=vpr$call(player,"getRecipeBook");
-                    Object menu=player.getClass().getField("containerMenu").get(player);
-                    Object type=vpr$call(menu,"getRecipeBookType");
-                    vpr$call(recipes,"setFiltering",type,true);
-                    vpr$call(book,"recipesUpdated");
-                } catch(Exception e) { System.err.println("[VPR] "+e); }
-            }).bounds(4,4,20,20).build();
-            vpr$call(s,"addRenderableWidget",b);
-        } catch(Exception e) {System.err.println("[VPR] "+e);}
+
+    @Unique private void vpr$toggleBook() {
+        recipeBookComponent.toggleVisibility();
+        leftPos = recipeBookComponent.updateScreenPosition(width, imageWidth);
+        ScreenPosition pos = getRecipeBookButtonPosition();
+        if (vpr$green != null) {
+            vpr$green.setX(pos.x());
+            vpr$green.setY(pos.y());
+        }
+        vpr$position();
+        onRecipeBookButtonClick();
+    }
+
+    @Override
+    public void vpr$restoreFilter() {
+        if (!vpr$active) return;
+        vpr$active = false;
+        RecipeBookMixin access = (RecipeBookMixin) recipeBookComponent;
+        access.vpr$getBook().setFiltering(menu.getRecipeBookType(), vpr$previousFilter);
+        var filterButton = access.vpr$getFilterButton();
+        if (filterButton != null) {
+            filterButton.setValue(vpr$previousFilter);
+            filterButton.active = vpr$previousFilterActive;
+        }
+        if (recipeBookComponent.isVisible()) {
+            recipeBookComponent.recipesUpdated();
+            access.vpr$updateTabs(vpr$previousFilter);
+            access.vpr$updateCollections(true, vpr$previousFilter);
+        }
+        access.vpr$sendUpdateSettings();
+    }
+
+    @Inject(method = "containerTick", at = @At("TAIL"))
+    private void vpr$tick(CallbackInfo ci) {
+        if (vpr$active && !recipeBookComponent.isVisible()) vpr$restoreFilter();
+    }
+
+    @Inject(method = "extractRenderState", at = @At("HEAD"))
+    private void vpr$beforeRender(CallbackInfo ci) {
+        if (vpr$blue == null) return;
+        if (vpr$active && !recipeBookComponent.isVisible()) vpr$restoreFilter();
+        vpr$position();
     }
 }
