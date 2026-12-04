@@ -1,4 +1,4 @@
-name: Extrair projeto ZIP
+name: Extrair atualizacao VPR
 
 on:
   workflow_dispatch:
@@ -11,18 +11,17 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Baixar repositorio
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
 
-      - name: Extrair projeto
+      - name: Extrair atualizacao
         run: |
-          unzip -o VPR_FabricacaoInteligente_Projeto_Beta.zip -d . -x '.github/*'
-          rm VPR_FabricacaoInteligente_Projeto_Beta.zip
+          unzip -o VPR_FabricacaoInteligente_Atualizacao_Beta2.zip -d .
+          rm VPR_FabricacaoInteligente_Atualizacao_Beta2.zip
 
       - name: Salvar arquivos
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Extrair projeto VPR"
+          git commit -m "VPR Fabricacao Inteligente Beta 2"
           git push
