@@ -11,20 +11,21 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '25'
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.4.0'
+          gradle-version: '9.6.0'
 
       - name: Compilar mod
-        run: gradle build --stacktrace
+        run: gradle clean build --console=plain
 
       - name: Disponibilizar JAR
         uses: actions/upload-artifact@v4
         with:
           name: VPR_FabricacaoInteligente
           path: build/libs/*.jar
+          if-no-files-found: error
