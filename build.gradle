@@ -1,0 +1,7 @@
+plugins { id 'net.fabricmc.fabric-loom' version '1.17-SNAPSHOT' }
+version = '1.0.0-beta.1'
+group = 'br.vpr'
+base { archivesName = 'VPR_FabricacaoInteligente_26.3_Fabric' }
+repositories { mavenCentral(); maven { url = 'https://maven.fabricmc.net/' } }
+dependencies { minecraft 'com.mojang:minecraft:26.3'; implementation 'net.fabricmc:fabric-loader:0.20.1' }
+java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
