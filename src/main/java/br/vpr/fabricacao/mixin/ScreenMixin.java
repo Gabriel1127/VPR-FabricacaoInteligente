@@ -1,5 +1,7 @@
 package br.vpr.fabricacao.mixin;
 import br.vpr.fabricacao.BookScreenAccess;
+import br.vpr.fabricacao.assist.AssistantScreen;
+import net.minecraft.client.gui.components.Button;
 
 import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.components.Tooltip;
@@ -29,6 +31,7 @@ public abstract class ScreenMixin extends AbstractContainerScreen<RecipeBookMenu
     @Shadow protected abstract void onRecipeBookButtonClick();
 
     @Unique private ImageButton vpr$blue;
+    @Unique private Button vpr$assist;
     @Unique private ImageButton vpr$green;
     @Unique private boolean vpr$active;
     @Unique private boolean vpr$previousFilter;
@@ -51,6 +54,7 @@ public abstract class ScreenMixin extends AbstractContainerScreen<RecipeBookMenu
     private void vpr$initButton(CallbackInfo ci) {
         if (!vpr$isCrafting()) return;
         if (vpr$blue != null) removeWidget(vpr$blue);
+        if (vpr$assist != null) removeWidget(vpr$assist);
         ScreenPosition pos = getRecipeBookButtonPosition();
         vpr$green = null;
         for (var child : children()) {
@@ -63,6 +67,9 @@ public abstract class ScreenMixin extends AbstractContainerScreen<RecipeBookMenu
             button -> vpr$press(), Component.literal("Receitas fabricáveis"));
         vpr$blue.setTooltip(Tooltip.create(Component.literal("Mostrar somente receitas fabricáveis")));
         addRenderableWidget(vpr$blue);
+        vpr$assist = Button.builder(Component.literal("+"), b -> vpr$openAssist()).bounds(pos.x(), pos.y(), 18, 18).build();
+        vpr$assist.setTooltip(Tooltip.create(Component.literal("Assistente VPR: esvazie a grade e o cursor antes de abrir")));
+        addRenderableWidget(vpr$assist);
         vpr$position();
     }
 
@@ -72,6 +79,20 @@ public abstract class ScreenMixin extends AbstractContainerScreen<RecipeBookMenu
         boolean inventory = ((Object)this) instanceof InventoryScreen;
         vpr$blue.setX(pos.x() + (inventory ? 22 : 0));
         vpr$blue.setY(pos.y() + (inventory ? 0 : -22));
+        if (vpr$assist != null) {
+            vpr$assist.setX(pos.x() + (inventory ? 44 : 0));
+            vpr$assist.setY(pos.y() + (inventory ? 0 : 22));
+            boolean clear = menu.getCarried().isEmpty();
+            int slots = inventory ? 4 : 9;
+            for(int i=1;i<=slots;i++) clear &= !menu.getSlot(i).hasItem();
+            vpr$assist.active = clear;
+        }
+    }
+
+    @Unique private void vpr$openAssist() {
+        if (vpr$assist == null || !vpr$assist.active || minecraft.player == null) return;
+        var book = ((RecipeBookMixin) recipeBookComponent).vpr$getBook();
+        minecraft.gui.setScreen(new AssistantScreen(this, menu, book, ((Object)this) instanceof InventoryScreen ? 2 : 3));
     }
 
     @Unique private void vpr$press() {

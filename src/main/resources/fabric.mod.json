@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "vpr_fabricacao",
-  "version": "1.0.0-beta.2",
+  "version": "2.0.0-beta.1",
   "name": "VPR - Fabricação Inteligente",
   "environment": "client",
   "mixins": [
@@ -12,6 +12,6 @@
     "minecraft": "26.3",
     "java": ">=25"
   },
-  "description": "Livro azul de receitas fabricáveis para inventário e bancada.",
+  "description": "Livro azul e assistente de fabricação: quantidades, cadeias, planejamento e favoritos.",
   "icon": "assets/vpr_fabricacao/icon.png"
 }
