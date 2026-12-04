@@ -1,4 +1,4 @@
-name: Extrair atualizacao VPR
+name: Instalar atualizacao Beta 2
 
 on:
   workflow_dispatch:
@@ -13,15 +13,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Extrair atualizacao
+      - name: Extrair Beta 2
         run: |
+          set -e
           unzip -o VPR_FabricacaoInteligente_Atualizacao_Beta2.zip -d .
+          grep -F "1.0.0-beta.2" build.gradle
+          grep -F "1.0.0-beta.2" src/main/resources/fabric.mod.json
+          test -f src/main/resources/assets/vpr_fabricacao/textures/gui/sprites/blue_book.png
           rm VPR_FabricacaoInteligente_Atualizacao_Beta2.zip
 
-      - name: Salvar arquivos
+      - name: Salvar atualizacao
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "VPR Fabricacao Inteligente Beta 2"
+          git commit -m "Instalar VPR Beta 2"
           git push
